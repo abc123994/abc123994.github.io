@@ -439,7 +439,10 @@ body.duel:not(.paused):not(:has(#finished))>button#gear,body.duel>dialog#prefs[o
  #board #hand button strong{font-size:1.15em}
  #board #hand button small:first-of-type{font-size:1.28vw}
 }
-</style></head><body class="sink">
+</style><style>body.storyWin button,body.watchingSeaFilm>:not(#seaFilm){display:none!important}
+body.duel.watchingSeaFilm>video#seaFilm{display:block!important}
+#seaFilm{position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;background:black;object-fit:contain;pointer-events:none}
+#seaFilm::-webkit-media-controls,#seaFilm::-webkit-media-controls-start-playback-button{display:none!important}</style></head><body class="sink">
 <header><div class="seal">Ⅱ</div><div><small>深海遺跡　/　02</small><strong>魚從天降</strong></div></header>
 <nav><button id="music">音樂　開</button><button id="fx">音效　開</button><button id="restart">重來　R</button></nav>
 <article id="edit" hidden>
@@ -452,7 +455,62 @@ body.duel:not(.paused):not(:has(#finished))>button#gear,body.duel>dialog#prefs[o
 <div id="end" hidden><section><small id="outcome"></small><h1 id="result"></h1><p id="reason"></p><button id="again"></button></section></div>
 <footer><i id="cool"></i><span id="count"></span></footer>
 <div id="depth"></div><div id="veil"></div><div id="loading"></div>
-<div id="board" hidden></div><script>;(()=>{
+<div id="board" hidden></div><style>#intro #chapters{position:absolute;display:block!important;top:75.6%;left:8.75%;width:19.6%;min-width:0;padding:.56em 0;border:1px solid #ffe49e88;background:#091932ba;color:#ffedc4;border-radius:3em;pointer-events:auto;cursor:pointer;font:650 min(2.65vh,1.65vw) system-ui}
+#intro #chapters:hover,#intro #chapters:focus-visible{color:#112134;background:#ffde8e}
+#prefs.breakView .side{max-height:90vh;overflow-y:auto}
+#finished #returnfinished,#end #returnend{margin:.5em .2em 0}
+html[data-solo] #intro:has(#introStatus:empty){visibility:hidden}
+</style><script>;(()=>{
+ const hosted=parent!==window
+ const solo=hosted&&location.search==='?solo'&&window.name==='offduty-picked-'+(document.querySelector('#board')?'2':'1')
+ const send=(event,opts)=>{if(hosted)parent.postMessage({game:'offduty',event,opts},'*')}
+ const menu=()=>send('menu')
+ const chapter=window.chapters={hosted,solo,send,menu}
+ if(!hosted)return
+ const button=(root,id,label,action)=>{
+  if(!root||root.querySelector('#'+id))return
+  const b=document.createElement('button');b.id=id;b.textContent=label
+  b.onclick=e=>{e.preventDefault();e.stopPropagation();action()}
+  root.append(b)
+ }
+ const start=document.querySelector('#intro')
+ if(start&&!solo){
+  addEventListener('message',e=>{
+   if(e.source===parent&&e.data==='offduty:unlocked'&&!start.hidden)
+    button(start,'chapters','章節選擇',menu)
+  })
+  addEventListener('keydown',e=>{
+   if(e.target.id==='chapters'&&['Space','Enter'].includes(e.code))e.stopImmediatePropagation()
+  },true)
+  send('home')
+ }
+ if(!solo)return
+ const again=()=>send('replay')
+ function bind(){
+  const dialog=document.querySelector('#prefs.breakView .side')
+  button(dialog,'backChapters','返回選章',menu)
+  for(const target of ['#loss section','#end section','#finished']){
+   const root=document.querySelector(target)
+   if(root)button(root,'return'+target.split(' ')[0].slice(1),'返回選章',menu)
+  }
+  const win=document.querySelector('#victory section')
+  if(win&&!win.dataset.solo){
+   win.dataset.solo='1'
+   const q=win.querySelector('#askBack')
+   q.textContent='再來一場';q.onclick=again
+   button(win,'winLibrary','返回選章',menu)
+  }
+ }
+ new MutationObserver(bind).observe(document.body,{childList:true,subtree:true})
+ bind()
+})()
+</script><script>
+ if(!chapters.solo)for(const type of ['keydown','keyup','pointerdown','pointerup','click']){
+  addEventListener(type,e=>{
+   if(document.body.classList.contains('storyWin')){e.stopImmediatePropagation();e.preventDefault()}
+  },true)
+ }
+ </script><script>;(()=>{
 const $=id=>document.getElementById(id),sea=!!$('board'),home=()=>!!$('intro')&&!$('intro').hidden,film=()=>$('cinema')&&!$('cinema').hidden
 const names={KeyW:'上',KeyA:'左',KeyS:'下',KeyD:'右',KeyE:'互動',KeyJ:'揮擊／交件',Space:'閃避',KeyX:'上浮',KeyR:'重來'}
 const keys=Object.keys(names),label=k=>k.replace(/^Key/,'').replace(/^Digit/,'')
@@ -487,7 +545,7 @@ function show(to){
  if(to==='pause'){
   dlg.className='breakView'
   let extra=''
-  if(sea)extra=$('shuffle')?btn('newRound','洗牌新局')+btn('preset','固定起手')+btn('resetSea','重玩第二章'):btn('resetSea','重玩第二章')
+  if(sea)extra=$('finished')?'':$('shuffle')?btn('newRound','洗牌新局')+btn('preset','固定起手')+btn('resetSea','重玩第二章'):btn('resetSea','重玩第二章')
   else if(ports.retry?.())extra=btn('restartHere',ports.retry())
   dlg.innerHTML='<section class="side"><h2>暫停</h2>'+btn('continue','繼續','bright')+btn('options','設定')+extra+'</section>'
   $('options').onclick=()=>show('set');$('continue').onclick=close
@@ -596,4 +654,114 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---></body></html>
+--><script>// Only the committed, fully collected board result creates #finished.
+// The caller checks this markup contract against board.js at build time.
+;(()=>{
+ if(chapters.solo)return;const board=document.getElementById('board')
+ let leaving=false,tracked=null
+ const victory=node=>node&&node.isConnected&&!board.hidden&&
+   node.querySelector('h1')?.textContent==='肥魚認輸了！'&&
+   node.querySelector('small')?.textContent.endsWith('／　勝利')&&
+   node.dataset.result==='won'
+ function watch(){
+  const node=board.querySelector('#finished')
+  if(leaving||node===tracked||!victory(node))return
+  tracked=node
+  document.body.inert=true
+  document.body.classList.add('storyWin')
+  let previous=0,elapsed=0
+  function settle(now){
+   if(leaving||tracked!==node||!victory(node))return
+   if(document.hidden||document.body.classList.contains('paused')||document.querySelector('dialog[open]'))previous=0
+   else{
+    if(previous)elapsed+=Math.min(100,now-previous)
+    previous=now
+   }
+   if(elapsed<2100){requestAnimationFrame(settle);return}
+   leaving=true;observer.disconnect()
+   document.body.inert=true
+   document.activeElement?.blur()
+   OD.ports.filming=true
+   OD.ports.stopBoardAudio()
+   if(chapters.hosted)chapters.send('second')
+   const video=document.createElement('video')
+   video.id='seaFilm'
+   document.body.append(video)
+   document.body.classList.add('watchingSeaFilm')
+   const quiet=OD.levels().every(n=>n===0)
+   ;(function playAuto(video,src,muted,complete){
+ const events=new AbortController(),options={signal:events.signal}
+ let done=false,held=false,serial=0,timer,position=0,pausedAt=0
+ video.controls=false
+ video.playsInline=true
+ video.disablePictureInPicture=true
+ video.disableRemotePlayback=true
+ video.tabIndex=-1
+ video.muted=muted
+ function close(){
+  if(done)return
+  done=true;serial++;clearInterval(timer);events.abort()
+  video.muted=true;video.pause();video.removeAttribute('src');video.load()
+ }
+ function finish(){
+  if(done)return
+  close();complete()
+ }
+ // Track *media progress*, not total playback time or the play() promise.
+ function reset(){
+  pausedAt=performance.now()
+  position=video.currentTime
+ }
+ function fallback(){
+  if(done||held)return
+  if(video.error||video.muted){finish();return}
+  video.muted=true
+  start()
+ }
+ async function start(){
+  if(done||held)return
+  if(video.ended||video.error){finish();return}
+  const id=++serial
+  reset()
+  try{await video.play()}catch(e){
+   if(done||held||id!==serial)return
+   if(e.name==='NotSupportedError')finish()
+   else fallback()
+  }
+ }
+ function suspend(){
+  if(done||held)return
+  held=true;serial++;video.pause()
+ }
+ function resume(){
+  if(done||!held||document.hidden)return
+  held=false;start()
+ }
+ addEventListener('blur',suspend,options)
+ addEventListener('focus',resume,options)
+ document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume(),options)
+ video.addEventListener('ended',finish,options)
+ video.addEventListener('error',finish,options)
+ video.addEventListener('playing',()=>{if(held)video.pause()},options)
+ timer=setInterval(()=>{
+  if(done||held||document.hidden)return
+  if(video.error||video.ended){finish();return}
+  if(video.currentTime>position)reset()
+  else if(performance.now()-pausedAt>=8000)fallback()
+ },500)
+ video.src=src
+ if(document.hidden)suspend()
+ else start()
+ return {close}
+})(video,'data/A-No-Step-03.mp4',quiet,()=>{
+    if(chapters.hosted)chapters.send('third')
+    else location.replace('chapter3.html')
+   })
+  }
+  requestAnimationFrame(settle)
+ }
+ const observer=new MutationObserver(watch)
+ observer.observe(board,{childList:true})
+ watch()
+})()
+</script></body></html>

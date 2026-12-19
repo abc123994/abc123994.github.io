@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8"><style>html{background:#010915}html[data-dive] body{visibility:hidden}html[data-dive]::before{content:"";position:fixed;inset:0;display:grid;place-items:center;color:#dbfff4;font:600 18px system-ui}</style><script>if(location.hash==='#sea'){document.documentElement.dataset.dive='1';location.replace('sea.html')}</script>
+<meta charset="utf-8"><style>html{background:#010915}html[data-dive] body{visibility:hidden}html[data-dive]::before{content:"";position:fixed;inset:0;display:grid;place-items:center;color:#dbfff4;font:600 18px system-ui}</style><script>if(parent!==window&&location.search==='?solo')document.documentElement.dataset.solo='1';if(location.hash==='#sea'){document.documentElement.dataset.dive='1';location.replace('sea.html')}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d2025">
 <title>下班未遂　／　第一章・今天也要上班</title>
@@ -178,6 +178,11 @@ body[data-mode=field] #story.speech{bottom:auto;transform:translate(-50%,-100%);
 #cinema #filmActions:focus-within{opacity:1;pointer-events:auto}
 body:has(#intro:not([hidden])) #detail{display:none!important}
 #arena #develop{filter:brightness(1.15) drop-shadow(0 0 12px #75eeff);border-bottom:5px solid #92fff1;box-shadow:0 0 20px #80ffffbd}
+</style><style>#intro #chapters{position:absolute;display:block!important;top:75.6%;left:8.75%;width:19.6%;min-width:0;padding:.56em 0;border:1px solid #ffe49e88;background:#091932ba;color:#ffedc4;border-radius:3em;pointer-events:auto;cursor:pointer;font:650 min(2.65vh,1.65vw) system-ui}
+#intro #chapters:hover,#intro #chapters:focus-visible{color:#112134;background:#ffde8e}
+#prefs.breakView .side{max-height:90vh;overflow-y:auto}
+#finished #returnfinished,#end #returnend{margin:.5em .2em 0}
+html[data-solo] #intro:has(#introStatus:empty){visibility:hidden}
 </style></head>
 <body>
 <main id="arena">
@@ -210,7 +215,7 @@ body:has(#intro:not([hidden])) #detail{display:none!important}
 <div id="story"  hidden></div><div id="tip" hidden></div>
 <footer id="keys">WASD ／ 方向鍵　移動　　 Space　滑行　　 E　問路　　 R　回收或回廣場</footer>
 <div id="blackout" aria-hidden="true"></div>
-<section id="finish" hidden><strong>完　·　今天也要上班</strong><button id="replay">再玩一次　R / Enter</button></section>
+<section id="finish" hidden><strong>完　·　今天也要上班</strong></section>
 <canvas id="develop" width="214" height="135" hidden></canvas><div id="card" hidden><small>極地 · 員工證</small><strong>問題處理員</strong><i></i><div id="case" hidden>◇ 我要怎麼回家？<canvas hidden id="thumb" width="82" height="50"></canvas><span id="stamps"></span></div></div><section id="ticket" hidden><b>回程單　／　01　·　要回哪裡</b><canvas id="deskPhoto" width="480" height="300"></canvas>原來的螢幕<aside><canvas id="nestPic" width="210" height="136"></canvas>館員私藏 · 我家</aside></section></main><style>
 #cinema{position:fixed;inset:0;z-index:2147483646;background:#020a15;color:#fff9e4;display:grid;place-items:center}
 #cinema video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#020a15}
@@ -227,6 +232,50 @@ body:has(#intro:not([hidden])) #detail{display:none!important}
  <div id="filmActions"><button id="pauseFilm" hidden>暫停</button><button id="skipFilm">跳過</button></div>
 </section>
 <script>;(()=>{
+ const hosted=parent!==window
+ const solo=hosted&&location.search==='?solo'&&window.name==='offduty-picked-'+(document.querySelector('#board')?'2':'1')
+ const send=(event,opts)=>{if(hosted)parent.postMessage({game:'offduty',event,opts},'*')}
+ const menu=()=>send('menu')
+ const chapter=window.chapters={hosted,solo,send,menu}
+ if(!hosted)return
+ const button=(root,id,label,action)=>{
+  if(!root||root.querySelector('#'+id))return
+  const b=document.createElement('button');b.id=id;b.textContent=label
+  b.onclick=e=>{e.preventDefault();e.stopPropagation();action()}
+  root.append(b)
+ }
+ const start=document.querySelector('#intro')
+ if(start&&!solo){
+  addEventListener('message',e=>{
+   if(e.source===parent&&e.data==='offduty:unlocked'&&!start.hidden)
+    button(start,'chapters','章節選擇',menu)
+  })
+  addEventListener('keydown',e=>{
+   if(e.target.id==='chapters'&&['Space','Enter'].includes(e.code))e.stopImmediatePropagation()
+  },true)
+  send('home')
+ }
+ if(!solo)return
+ const again=()=>send('replay')
+ function bind(){
+  const dialog=document.querySelector('#prefs.breakView .side')
+  button(dialog,'backChapters','返回選章',menu)
+  for(const target of ['#loss section','#end section','#finished']){
+   const root=document.querySelector(target)
+   if(root)button(root,'return'+target.split(' ')[0].slice(1),'返回選章',menu)
+  }
+  const win=document.querySelector('#victory section')
+  if(win&&!win.dataset.solo){
+   win.dataset.solo='1'
+   const q=win.querySelector('#askBack')
+   q.textContent='再來一場';q.onclick=again
+   button(win,'winLibrary','返回選章',menu)
+  }
+ }
+ new MutationObserver(bind).observe(document.body,{childList:true,subtree:true})
+ bind()
+})()
+</script><script>;(()=>{
 const $=id=>document.getElementById(id),sea=!!$('board'),home=()=>!!$('intro')&&!$('intro').hidden,film=()=>$('cinema')&&!$('cinema').hidden
 const names={KeyW:'上',KeyA:'左',KeyS:'下',KeyD:'右',KeyE:'互動',KeyJ:'揮擊／交件',Space:'閃避',KeyX:'上浮',KeyR:'重來'}
 const keys=Object.keys(names),label=k=>k.replace(/^Key/,'').replace(/^Digit/,'')
@@ -386,7 +435,7 @@ if(location.hash!=='#sea'){
   video.pause()
   if(video.hasAttribute('src')){video.removeAttribute('src');video.load()}
   cinema.hidden=false;skip.hidden=true;message('',false)
-  location.replace(OD.link())
+  if(chapters.hosted)chapters.send('first',OD.opts);else location.replace(OD.link())
  }
  function failed(){
   if(!active||leaving)return
@@ -413,7 +462,7 @@ if(location.hash!=='#sea'){
  video.onpause=()=>{if(!leaving&&!video.ended&&!video.error){clearTimeout(timer);message('',true)}}
  pause.onclick=()=>video.pause();resume.onclick=play;skip.onclick=go
  function start(){
-  if(active||leaving)return
+  if(active||leaving||chapters.solo)return
   active=true;watch.disconnect()
   const sound=el('sound')
   if(sound.getAttribute('aria-pressed')==='true'||sound.textContent.includes('開聲中')||sound.textContent.includes('聲音暫停'))sound.click()

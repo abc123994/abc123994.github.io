@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下班未遂</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061225;color:#fff4d9;overflow:hidden;font:650 clamp(15px,2.6vh,22px) system-ui,sans-serif}
+iframe,#library{position:fixed;inset:0;width:100%;height:100%;border:0}
+#library{display:grid;place-items:center;background:radial-gradient(ellipse at 60% 0,#234364,transparent 73%),linear-gradient(150deg,#192541,#071321 75%)}
+[hidden]{display:none!important}
+section{width:min(84vw,22em);max-height:95vh;overflow:auto;padding:1.2em}
+h1{font-size:1.8em;letter-spacing:.12em;margin:0 0 .8em}
+button{display:flex;align-items:center;gap:1.15em;width:100%;background:#0b2139c4;color:inherit;border:1px solid #759aac80;font:inherit;text-align:left;cursor:pointer;padding:.94em 1.2em;margin:.56em 0;border-radius:.9em}
+button b{color:#ffda84;font-variant-numeric:tabular-nums}
+button:hover,button:focus-visible{border-color:#ffda84;background:#204261;outline:none}
+#home{width:auto;background:none;border:none;font-size:.85em;color:#d2e7f2;margin:1em auto 0}
+#home:focus-visible,#home:hover{color:#ffda84;text-decoration:underline}
+</style>
+<div id="library" hidden><section><h1>章節選擇</h1>
+<button data-play="1"><b>01</b>今天也要上班</button>
+<button data-play="2"><b>02</b>魚從天降</button>
+<button data-play="3"><b>03</b>旋刃花海</button>
+<button id="home">返回首頁</button></section></div>
+<script>
+;(()=>{
+ if(location.hash==='#sea'){location.replace('sea.html');return}
+ const key='offduty.completed.1',library=document.getElementById('library')
+ let unlocked=false,frame,phase=''
+ try{unlocked=localStorage.getItem(key)==='yes'}catch{}
+ const files=['','duty.html','sea.html','chapter3.html']
+ function open(page,url){
+  phase=page
+  library.hidden=true
+  frame?.remove()
+  frame=document.createElement('iframe')
+  frame.title='下班未遂';frame.allow='autoplay'
+  if(page.startsWith('solo'))frame.name='offduty-picked-'+page.slice(-1)
+  frame.src=url
+  frame.onload=()=>frame?.focus({preventScroll:true})
+  document.body.append(frame);frame.focus()
+ }
+ function pick(){
+  if(!unlocked)return
+  phase='menu';frame?.remove();frame=null
+  library.hidden=false;library.querySelector('button').focus()
+ }
+ const home=()=>open('story1',files[1])
+ document.querySelector('#home').onclick=home
+ for(const b of library.querySelectorAll('[data-play]'))b.onclick=()=>{
+  if(!unlocked||phase!=='menu')return
+  const n=b.dataset.play
+  open('solo'+n,files[n]+'?solo')
+ }
+ addEventListener('message',e=>{
+  if(!frame||e.source!==frame.contentWindow||e.data?.game!=='offduty')return
+  const {event,opts}=e.data
+  if(event==='menu')return pick()
+  if(event==='replay'&&unlocked&&phase.startsWith('solo')){
+   const n=phase.slice(-1)
+   return open(phase,files[n]+'?solo')
+  }
+  if(event==='home'&&phase==='story1'&&unlocked)frame.contentWindow.postMessage('offduty:unlocked','*')
+  if(event==='first'&&phase==='story1')return open('story2',files[2]+'#mix='+encodeURIComponent(JSON.stringify(opts)))
+  if(event==='second'&&phase==='story2'){phase='movie';return}
+  if(event==='third'&&phase==='movie')return open('story3',files[3])
+  if(event==='complete'&&phase==='story3'){
+   unlocked=true
+   try{localStorage.setItem(key,'yes')}catch{}
+   home()
+  }
+ })
+ home()
+})()
+</script></html>
